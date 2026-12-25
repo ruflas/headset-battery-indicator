@@ -80,7 +80,7 @@ class TestFetchBatteryStatus:
 
     @patch("headset_battery_indicator.worker.subprocess.run")
     def test_text_fallback(self, mock_run):
-        """Older headsetcontrol without JSON support → plain text, still parsed."""
+        """Plain text, the format the poll asks for."""
         mock_run.return_value = _make_result(stdout=TEXT_AVAILABLE)
         result = fetch_battery_status("/usr/bin/headsetcontrol", False)
         assert result["status"] == "ok"
@@ -136,13 +136,13 @@ class TestTestDeviceFlag:
         assert "--test-device" not in call_args
 
     @patch("headset_battery_indicator.worker.subprocess.run")
-    def test_json_flag_always_present(self, mock_run):
-        mock_run.return_value = _make_result(stdout=JSON_AVAILABLE)
+    def test_only_battery_is_queried(self, mock_run):
+        # "-o json" makes headsetcontrol read every capability, which takes
+        # longer than our timeout on some headsets when they are off (#13)
+        mock_run.return_value = _make_result(stdout=TEXT_AVAILABLE)
         fetch_battery_status("/usr/bin/headsetcontrol", False)
         call_args = mock_run.call_args[0][0]
-        assert "-o" in call_args
-        assert "json" in call_args
-        assert "-b" in call_args
+        assert call_args == ["/usr/bin/headsetcontrol", "-b"]
 
 
 # ---------------------------------------------------------------------------
@@ -198,8 +198,8 @@ class TestCommandConstruction:
         fetch_battery_status("/usr/bin/headsetcontrol", use_test_device=True)
         call_args = mock_run.call_args[0][0]
         td_index = call_args.index("--test-device")
-        json_index = call_args.index("-o")
-        assert td_index < json_index
+        battery_index = call_args.index("-b")
+        assert td_index < battery_index
 
     @patch("headset_battery_indicator.worker.subprocess.run")
     def test_capture_output_and_text_mode(self, mock_run):

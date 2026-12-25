@@ -29,7 +29,10 @@ def fetch_battery_status(binary_path: str, use_test_device: bool) -> dict:
         cmd_args = [binary_path]
         if use_test_device:
             cmd_args.extend(['--test-device', '[0xf00b:0xa00c]'])
-        cmd_args.extend(['-o', 'json', '-b'])
+        # Plain text on purpose: with "-o json" headsetcontrol also reads every
+        # other readable capability, and with the headset off each of those
+        # reads can time out, pushing the whole call past our own timeout.
+        cmd_args.append('-b')
 
         result = subprocess.run(
             cmd_args,

@@ -326,6 +326,84 @@ class TestParseText:
         assert result["level"] == 50
 
 
+class TestParseTextCurrentFormat:
+    """Output of `headsetcontrol -b` as printed by 3.x and 4.x."""
+
+    @staticmethod
+    def _device(line, status, level=None):
+        text = f" {line}\nBattery:\n\tStatus: {status}\n"
+        return text if level is None else text + f"\tLevel: {level}%\n"
+
+    def _output(self, *devices):
+        return f"Found {len(devices)} supported device(s):\n" + "".join(devices)
+
+    def test_product_name_is_dropped(self):
+        result = _parse_text(self._output(self._device(
+            "SteelSeries Arctis Nova 7 (Arctis Nova 7 Gen 2) [0x1038:0x227e]", "BATTERY_AVAILABLE", 34)))
+        assert result == {
+            "status": "ok",
+            "level": 34,
+            "level_str": "34%",
+            "is_charging": False,
+            "name": "SteelSeries Arctis Nova 7",
+        }
+
+    @pytest.mark.parametrize("line, expected", [
+        ("Audeze Maxwell [0x3329:0x4b19]", "Audeze Maxwell"),
+        ("Jabra Link 380 (paired headset) (Jabra Link 380) [0x0b0e:0x24c8]", "Jabra Link 380 (paired headset)"),
+        ("SteelSeries Arctis (1/7X/7P) Wireless (Arctis 1) [0x1038:0x12b3]", "SteelSeries Arctis (1/7X/7P) Wireless"),
+        ("Some Headset (Dongle (2nd gen)) [0x1234:0x5678]", "Some Headset"),
+        ("HeadsetControl Test device (Test Device) [0xf00b:0xa00c]", "HeadsetControl Test device"),
+    ])
+    def test_device_names(self, line, expected):
+        result = _parse_text(self._output(self._device(line, "BATTERY_AVAILABLE", 50)))
+        assert result["name"] == expected
+
+    def test_headset_off(self):
+        # Audeze Maxwell with the dongle plugged in and the headset off (#13)
+        result = _parse_text(self._output(self._device(
+            "Audeze Maxwell (Audeze Maxwell PS Dongle) [0x3329:0x4b19]", "BATTERY_UNAVAILABLE")))
+        assert result == {"status": "unavailable", "name": "Audeze Maxwell"}
+
+    def test_charging_without_level(self):
+        result = _parse_text(self._output(self._device("My Headset [0x1234:0x5678]", "BATTERY_CHARGING")))
+        assert result == {
+            "status": "ok",
+            "level": 0,
+            "level_str": "?",
+            "is_charging": True,
+            "name": "My Headset",
+        }
+
+    def test_first_device_off_does_not_take_battery_of_second(self):
+        result = _parse_text(self._output(
+            self._device("Headset A (X) [0x1111:0x2222]", "BATTERY_UNAVAILABLE"),
+            self._device("Headset B (Y) [0x3333:0x4444]", "BATTERY_CHARGING", 80),
+        ))
+        assert result == {"status": "unavailable", "name": "Headset A"}
+
+    def test_battery_error_line_is_ignored(self):
+        output = self._output(self._device("My Headset [0x1234:0x5678]", "BATTERY_UNAVAILABLE"))
+        result = _parse_text(output + "Error: [battery] HID communication error\n")
+        assert result == {"status": "unavailable", "name": "My Headset"}
+
+    def test_crlf_line_endings(self):
+        output = self._output(self._device("My Headset (USB) [0x1234:0x5678]", "BATTERY_AVAILABLE", 65))
+        result = _parse_text(output.replace("\n", "\r\n"))
+        assert result["name"] == "My Headset"
+        assert result["level"] == 65
+
+    def test_3_0_format(self):
+        output = "Found Logitech G533 (G533 Gaming Headset)!\n\nBattery:\n\tStatus: BATTERY_AVAILABLE\n\tLevel: 71%\n"
+        result = _parse_text(output)
+        assert result["name"] == "Logitech G533"
+        assert result["level"] == 71
+
+    def test_no_supported_device(self):
+        result = _parse_text("No supported device found\n")
+        assert result["status"] == "error"
+
+
 # ---------------------------------------------------------------------------
 # parse_headsetcontrol_output  (integration: JSON vs text dispatch)
 # ---------------------------------------------------------------------------
