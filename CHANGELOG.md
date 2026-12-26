@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.3.3 (2026-12-26)
+- **Fix:** The "When disconnected" setting now works on headsets that are slow to answer while off, such as the Audeze Maxwell. The battery poll used `headsetcontrol -o json -b`, which also reads every other readable capability; with the headset off those reads timed out one after another, the poll hit its 10 second limit, and the tray showed an X with a "Timeout" tooltip. It now runs `headsetcontrol -b`, which only reads the battery (closes [#13](https://github.com/ruflas/headset-battery-indicator/issues/13)).
+- **Fix:** A headset that is charging but has not reported a battery level yet now shows as "Charging (?)" instead of "-1%".
+
 ## 2.3.2 (2026-09-28)
 - **Fix:** The AppImage now bundles the Qt xcb runtime libraries it depends on (`libxkbcommon-x11`, `libxcb-cursor`, `libQt6XcbQpa` and the rest of the xcb stack). Without them the Qt platform plugin could not load and the application aborted at startup on any system that did not already provide them; where the host had `libxkbcommon-x11` while the AppImage bundled only `libxkbcommon`, the two copies clashed and it segfaulted instead.
 - No changes to the application itself. Fedora COPR and AUR builds are unaffected, as they get these libraries through `python3-pyside6`.

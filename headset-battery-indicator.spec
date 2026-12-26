@@ -1,5 +1,5 @@
 Name:           headset-battery-indicator
-Version:        2.3.2
+Version:        2.3.3
 Release:        1%{?dist}
 Summary:        System tray application for monitoring USB headsets via HeadsetControl
 
@@ -55,6 +55,11 @@ desktop-file-install \
 %{_datadir}/applications/headset-battery-indicator.desktop
 
 %changelog
+* Sat Dec 26 2026 Ruflas <ruflas@ruflas.dev> - 2.3.3-1
+- Poll the battery with plain text output, so headsets that are slow to answer
+  while off no longer time out and show the error icon
+- Show the headset as charging when it has not reported a battery level yet
+
 * Mon Sep 28 2026 Ruflas <ruflas@ruflas.dev> - 2.3.2-1
 - Bundle the Qt xcb runtime libraries in the AppImage (no change for RPM builds,
   which get them through python3-pyside6)
